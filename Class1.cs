@@ -16,6 +16,7 @@ using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using MegaCrit.Sts2.Core.Nodes.Events.Custom.CrystalSphere;
 
 namespace StsSelfUseMod
 {
@@ -52,6 +53,8 @@ namespace StsSelfUseMod.config
         public static bool AcrobaticsRarityRestoreFlag = false;
         public static int SwordOfStoneElitenNum = 0;
         public static bool SilkenTressLossGoldFlag = false;
+        public static bool CrystalSphereFogTransparentFlag = false;
+        public static float CrystalSphereFogAlpha = 0.45f;
 
         public static void Load()
         {
@@ -120,7 +123,13 @@ BridgeLossHpFlag = true
 SwordOfStoneElitenNum = 1
 
 # 华美发束获得后不再丢失金币
-SilkenTressLossGoldFlag = true"
+SilkenTressLossGoldFlag = true
+
+# 水晶球事件迷雾是否半透明
+CrystalSphereFogTransparentFlag = true
+
+# 迷雾不透明度(0.05-1，越小越透明，1为原版不透明)
+CrystalSphereFogAlpha = 0.45"
                     );
                 }
 
@@ -176,6 +185,8 @@ SilkenTressLossGoldFlag = true"
                             if (key == "BridgeLossHpFlag") bool.TryParse(value, out BridgeLossHpFlag);
                             if (key == "SwordOfStoneElitenNum") int.TryParse(value, out SwordOfStoneElitenNum);
                             if (key == "SilkenTressLossGoldFlag") bool.TryParse(value, out SilkenTressLossGoldFlag);
+                            if (key == "CrystalSphereFogTransparentFlag") bool.TryParse(value, out CrystalSphereFogTransparentFlag);
+                            if (key == "CrystalSphereFogAlpha") float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out CrystalSphereFogAlpha);
                             break;
                     }
                 }
@@ -217,7 +228,8 @@ namespace StsSelfUseMod.Patches
                 AccessTools.Method(typeof(Regent), "get_StartingGold"),
                 AccessTools.Method(typeof(Necrobinder), "get_StartingGold"),
                 AccessTools.Method(typeof(Defect), "get_StartingGold"),
-                AccessTools.Method(typeof(Deprived), "get_StartingGold")
+                AccessTools.Method(typeof(Deprived), "get_StartingGold"),
+                AccessTools.Method(typeof(Fool), "get_StartingGold")
             };
         }
 
@@ -470,6 +482,23 @@ namespace StsSelfUseMod.Patches
             // 跳过原逻辑（LoseGold），直接返回已完成的任务
             __result = Task.CompletedTask;
             return false;
+        }
+    }
+
+    //水晶球事件迷雾半透明
+    [HarmonyPatch(typeof(NCrystalSphereMask), "_Ready")]
+    public static class Patch_CrystalSphereFogTransparent
+    {
+        static void Postfix(NCrystalSphereMask __instance)
+        {
+            if (!config.ModConfig.CrystalSphereFogTransparentFlag)
+                return;
+
+            float alpha = Math.Clamp(config.ModConfig.CrystalSphereFogAlpha, 0.05f, 1f);
+
+            // scry_reveal 着色器最终输出会乘以 CanvasItem 的 modulate（ModularCol），
+            // 因此降低 modulate 的 alpha 即可让迷雾整体变为半透明，已揭示的格子不受影响。
+            __instance.Modulate = new Godot.Color(1f, 1f, 1f, alpha);
         }
     }
 }
